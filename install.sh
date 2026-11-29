@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# 用 sh 執行時（含 POSIX 模式的 bash）改以 bash 重新執行；下方使用 bash 專屬語法。
+if [ -z "${BASH_VERSION:-}" ] || case ":${SHELLOPTS:-}:" in *:posix:*) true ;; *) false ;; esac; then
+  exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -44,6 +48,12 @@ prepare_submodules() {
     return
   fi
 
+  # 必須在 update --merge 之前檢查，否則有變更的 submodule 會先被 merge。
+  local dirty
+  dirty="$(git -C "$repo_root" submodule foreach --quiet --recursive \
+    'test -z "$(git status --porcelain)" || echo "$displaypath"')"
+  [[ -z "$dirty" ]] || fail "submodule 有未提交變更或未追蹤檔案，請先處理：$(echo $dirty)"
+
   git -C "$repo_root" submodule sync --recursive
   git -C "$repo_root" submodule update --init --recursive --merge
 
@@ -70,6 +80,14 @@ prepare_submodules() {
     if [[ "$(git -C "$module_dir" branch --show-current)" == "$branch" ]]; then
       :
     elif git -C "$module_dir" show-ref --verify --quiet "refs/heads/$branch"; then
+      # 本地分支可能停在舊 commit；直接 switch 會把 submodule 退回舊版本。
+      local local_commit
+      local_commit="$(git -C "$module_dir" rev-parse "refs/heads/$branch")"
+      if [[ "$local_commit" != "$commit" ]]; then
+        git -C "$module_dir" merge-base --is-ancestor "$local_commit" "$commit" \
+          || fail "本地分支 $branch 有不在目前 commit 中的提交，請手動處理：$path"
+        git -C "$module_dir" branch -f "$branch" "$commit"
+      fi
       git -C "$module_dir" switch "$branch"
     else
       git -C "$module_dir" switch -c "$branch" "$commit"
@@ -91,7 +109,7 @@ link_collection() {
   printf '已設定 %s -> %s\n' "$target" "$skills_dir"
 }
 
-[[ -d "$repo_root/.git" ]] || fail "請從 Skill Source Git repository 執行此安裝器"
+[[ "$(git -C "$repo_root" rev-parse --show-toplevel 2>/dev/null)" == "$repo_root" ]] || fail "請從 Skill Source Git repository 執行此安裝器"
 prepare_submodules
 "$repo_root/scripts/sync-skill-links.sh"
 [[ -d "$skills_dir" ]] || fail "找不到 skills/ 目錄"
