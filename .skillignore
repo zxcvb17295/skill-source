@@ -9,3 +9,22 @@ gstack/qm/*
 gstack/capy/*
 gstack/openclaw/*
 gstack/browser-skills/*
+
+# graphify：上游的 plugin 版 skill（Claude 變體）與 skills/graphify 的 Codex adapter 同名；
+# 沿用 sync-skill-links.sh 產生的 Codex adapter。
+graphify/skills/*
+
+# superpowers：只保留與 gstack/mattpocock 不重複的 skill。
+superpowers/skills/using-git-worktrees
+superpowers/skills/test-driven-development
+superpowers/skills/systematic-debugging
+superpowers/skills/using-superpowers
+superpowers/skills/dispatching-parallel-agents
+superpowers/skills/executing-plans
+superpowers/skills/finishing-a-development-branch
+superpowers/skills/brainstorming
+superpowers/skills/diagnosing-superpowers
+superpowers/skills/writing-plans
+superpowers/skills/requesting-code-review
+superpowers/skills/writing-skills
+superpowers/skills/subagent-driven-development

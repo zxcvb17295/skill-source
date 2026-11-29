@@ -26,3 +26,7 @@
 	path = sources/gstack
 	url = https://github.com/garrytan/gstack.git
 	branch = main
+[submodule "sources/superpowers"]
+	path = sources/superpowers
+	url = https://github.com/obra/superpowers
+	branch = main
