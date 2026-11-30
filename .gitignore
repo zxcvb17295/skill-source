@@ -9,3 +9,15 @@ skills/ai-team
 
 # Python bytecode from skill scripts
 __pycache__/
+
+# 手動建立的 mall-docs skill Junction，指向 ~/Documents/mall-docs/.claude/skills/<name>（code-review、to-questionnaire 撞名不放）
+skills/_shared
+skills/ask-mall
+skills/code-detective
+skills/document-converter
+skills/figma-analyzer
+skills/huashu-md-html
+skills/pbi-puzzle
+skills/redmine-analyzer
+skills/sa-generator
+skills/setup-mall-docs

@@ -79,7 +79,8 @@ esac
 command -v rsync >/dev/null || fail "需要 rsync（sudo apt install rsync）"
 case "$dest" in /mnt/*) fail "鏡像必須在 Linux 檔案系統，不能是 $dest" ;; esac
 
-rsync_opts=(-a --delete --exclude=.git)
+# --force：外部連結在鏡像裡會換成實體目錄，下次同步要能把它換回連結。
+rsync_opts=(-a --delete --force --exclude=.git)
 $dry_run && rsync_opts+=(-n --itemize-changes)
 
 mkdir -p "$dest"
@@ -100,6 +101,16 @@ while IFS= read -r -d '' link; do
     ln -sfn "$dest/${target:${#root_lc}}" "$link"
   fi
 done < <(find "$dest/skills" -type l -print0)
+
+# 指到 skill-source 外面的連結（例如手動接的 mall-docs skills）在鏡像裡換成實體複本，
+# 否則下面的驗收會因為連結跑出鏡像而中止。重跑腳本即更新複本。
+while IFS= read -r -d '' link; do
+  resolved="$(readlink -f "$link" || true)"
+  [[ -n "$resolved" && -d "$resolved" && "$resolved" != "$dest"/* ]] || continue
+  rm "$link"
+  rsync -a --exclude=.git --exclude=__pycache__ "$resolved/" "$link/"
+  printf '已複製外部 skill：%s <- %s\n' "${link##*/}" "$resolved"
+done < <(find "$dest/skills" -maxdepth 1 -type l -print0)
 
 # 驗收：鏡像內所有 symlink 都要解析在鏡像內，且不可失效。
 bad=0
