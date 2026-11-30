@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redmine 工作回顧</title>
+<style>
+/* 版面：一欄由上到下，摘要數字 → 年度堆疊 → 領域 → 技能熱度 → 代表作 */
+:root {
+  --bg: #fcfcfb; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #52514e; --ink-3: #8a8983;
+  --rule: #e4e3de; --grid: #efeee9;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6;
+  --other: #b5b4ad; --heat: #2a78d6;
+  --font: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86;
+    --rule: #2e2e2b; --grid: #262624;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9;
+    --other: #6b6a64; --heat: #3987e5; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141413; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86;
+  --rule: #2e2e2b; --grid: #262624;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9;
+  --other: #6b6a64; --heat: #3987e5; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-left, 0px)) 48px max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+.wrap > * { min-width: 0; }
+#dom-table td:first-child, .heat td:first-child { white-space: nowrap; }
+header h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: .01em; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--ink-2); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; }
+.kpi .k { font-size: 12px; color: var(--ink-2); letter-spacing: .04em; }
+.kpi .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .u { font-size: 13px; color: var(--ink-2); margin-left: 4px; font-weight: 400; }
+section h2 { margin: 0 0 4px; font-size: 18px; text-wrap: balance; }
+section .note { margin: 0 0 14px; color: var(--ink-2); font-size: 13px; }
+.chart { width: 100%; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink-2); letter-spacing: .04em; padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.dim { color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.bar { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.bar b { height: 10px; border-radius: 0 4px 4px 0; background: var(--s1); display: block; }
+.bar.h b { background: var(--s2); }
+.bar em { font-style: normal; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ink); }
+.heat td.cell { text-align: center; font-variant-numeric: tabular-nums; min-width: 64px; border: 2px solid var(--bg); border-radius: 4px; }
+a { color: var(--s1); text-decoration: none; }
+a:hover, a:focus-visible { text-decoration: underline; }
+a:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 10px; font-size: 13px; box-shadow: 0 4px 14px rgb(0 0 0 / .12); opacity: 0; transition: opacity .1s; z-index: 5; white-space: nowrap; }
+footer { color: var(--ink-3); font-size: 12px; border-top: 1px solid var(--rule); padding-top: 14px; }
+svg text { fill: var(--ink-2); font: 12px var(--font); }
+svg .total { fill: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header id="head"><h1>Redmine 工作回顧</h1><p id="sub"></p></header>
+  <div class="kpis" id="kpis"></div>
+  <section id="by-year">
+    <h2>每年主做的單，依領域</h2>
+    <p class="note">只算主做的單（被指派過、報過工時，或改過狀態或完成度）。前七大領域各一色，其餘併為「其他」。</p>
+    <div class="chart" id="stack"></div>
+    <div class="legend" id="stack-legend"></div>
+  </section>
+  <section id="domains">
+    <h2>領域分布</h2>
+    <p class="note">工時是單上自己報的工時；各年報工時的習慣不同，適合比同一年內的領域。</p>
+    <div class="scroll"><table id="dom-table"></table></div>
+  </section>
+  <section id="skills">
+    <h2>技能 × 年份</h2>
+    <p class="note">格子裡是用到該技能的主做單數，顏色越深越多。一張單可同時算多項技能。</p>
+    <div class="scroll"><table class="heat" id="heat"></table></div>
+  </section>
+  <section id="top">
+    <h2>代表作</h2>
+    <p class="note">依主做、工時多排序。</p>
+    <div class="scroll"><table id="top-table"></table></div>
+  </section>
+  <footer id="foot"></footer>
+</div>
+<div class="tip" id="tip"></div>
+<script id="stats" type="application/json">__STATS_JSON__</script>
+<script>
+(function () {
+  var S = JSON.parse(document.getElementById("stats").textContent);
+  var years = S.years;
+  var css = getComputedStyle(document.documentElement);
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function sv(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function fmt(n) { return Number(n).toLocaleString("zh-TW", { maximumFractionDigits: 1 }); }
+
+  // 提示框
+  var tip = document.getElementById("tip");
+  function showTip(ev, text) {
+    tip.textContent = text; tip.style.opacity = 1;
+    var x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    var y = Math.max(8, ev.clientY - tip.offsetHeight - 10);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+  function hover(node, text) {
+    node.addEventListener("pointermove", function (ev) { showTip(ev, text); });
+    node.addEventListener("pointerleave", hideTip);
+  }
+
+  // 標題與摘要
+  var collected = (S.collected_at || "").slice(0, 10);
+  document.getElementById("sub").textContent = S.me + "｜" + years[0] + "–" + years[years.length - 1] + "｜資料收集於 " + collected;
+  var k = [["年份範圍", years[0] + "–" + years[years.length - 1], ""], ["碰過的單", fmt(S.totals.issues), "張"],
+           ["主做", fmt(S.totals.main), "張"], ["報的工時", fmt(S.totals.hours), "小時"]];
+  var kp = document.getElementById("kpis");
+  k.forEach(function (r) {
+    var d = el("div", { "class": "kpi" });
+    d.appendChild(el("div", { "class": "k" }, r[0]));
+    var v = el("div", { "class": "v" }, r[1]); if (r[2]) v.appendChild(el("span", { "class": "u" }, r[2]));
+    d.appendChild(v); kp.appendChild(d);
+  });
+
+  // 領域顏色：依主做總數排前七，其餘併為其他；顏色跟著領域走
+  var doms = Object.keys(S.domains).filter(function (d) { return d !== "未分類"; })
+    .sort(function (a, b) { return S.domains[b].main - S.domains[a].main; });
+  var top7 = doms.slice(0, 7);
+  var color = {}; top7.forEach(function (d, i) { color[d] = "var(--s" + (i + 1) + ")"; });
+  var OTHER = "其他";
+  function group(d) { return top7.indexOf(d) >= 0 ? d : OTHER; }
+  var order = top7.concat([OTHER]);
+  color[OTHER] = "var(--other)";
+
+  // 年度堆疊長條
+  function drawStack() {
+    var box = document.getElementById("stack"); box.innerHTML = "";
+    var W = box.clientWidth || 600, H = 300, m = { t: 24, r: 8, b: 28, l: 36 };
+    var rows = years.map(function (y) {
+      var g = {}; var src = S.by_year[y].domains || {};
+      for (var d in src) { var gg = group(d); g[gg] = (g[gg] || 0) + src[d]; }
+      return { year: y, g: g, total: Object.keys(g).reduce(function (s, x) { return s + g[x]; }, 0) };
+    });
+    var max = Math.max.apply(null, rows.map(function (r) { return r.total; }));
+    var step = max > 100 ? 50 : max > 40 ? 20 : 10, top = Math.ceil(max / step) * step;
+    var ih = H - m.t - m.b, iw = W - m.l - m.r;
+    var svg = sv("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "每年主做單數依領域堆疊" });
+    for (var t = 0; t <= top; t += step) {
+      var yy = m.t + ih - ih * t / top;
+      svg.appendChild(sv("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: css.getPropertyValue("--grid"), "stroke-width": 1 }));
+      var lab = sv("text", { x: m.l - 6, y: yy + 4, "text-anchor": "end" }); lab.textContent = t; svg.appendChild(lab);
+    }
+    var bw = Math.min(120, iw / rows.length * 0.55);
+    rows.forEach(function (r, i) {
+      var cx = m.l + iw * (i + 0.5) / rows.length, acc = 0;
+      order.forEach(function (d) {
+        var n = r.g[d] || 0; if (!n) return;
+        var h = ih * n / top, y0 = m.t + ih - ih * acc / top - h;
+        var rect = sv("rect", { x: cx - bw / 2, y: y0 + 1, width: bw, height: Math.max(0, h - 2), fill: color[d] });
+        rect.style.fill = color[d];
+        hover(rect, r.year + "｜" + d + "：" + n + " 張");
+        svg.appendChild(rect); acc += n;
+      });
+      var tl = sv("text", { x: cx, y: m.t + ih - ih * r.total / top - 6, "text-anchor": "middle", "class": "total" }); tl.textContent = r.total; svg.appendChild(tl);
+      var yl = sv("text", { x: cx, y: H - 8, "text-anchor": "middle" }); yl.textContent = r.year; svg.appendChild(yl);
+    });
+    box.appendChild(svg);
+  }
+  var lg = document.getElementById("stack-legend");
+  order.forEach(function (d) {
+    var s = el("span"); var i = el("i"); i.style.background = color[d]; s.appendChild(i); s.appendChild(document.createTextNode(d)); lg.appendChild(s);
+  });
+
+  // 領域表：主做單數與工時各一欄長條（兩把尺各自獨立）
+  (function () {
+    var t = document.getElementById("dom-table");
+    var hr = el("tr"); ["領域", "主做單數", "工時", "活躍年份", "主要專案"].forEach(function (h, i) { hr.appendChild(el("th", i === 3 ? { "class": "num" } : {}, h)); });
+    t.appendChild(hr);
+    var all = Object.keys(S.domains).sort(function (a, b) { return S.domains[b].main - S.domains[a].main; });
+    var mx = Math.max.apply(null, all.map(function (d) { return S.domains[d].main; }));
+    var hx = Math.max.apply(null, all.map(function (d) { return S.domains[d].hours; })) || 1;
+    all.forEach(function (d) {
+      var v = S.domains[d], tr = el("tr");
+      var name = el("td"); var sw = el("i"); sw.style.cssText = "display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;background:" + (color[group(d)] || "var(--other)"); name.appendChild(sw); name.appendChild(document.createTextNode(d)); tr.appendChild(name);
+      [[v.main, mx, ""], [v.hours, hx, "h"]].forEach(function (c, i) {
+        var td = el("td"); var b = el("div", { "class": "bar" + (i ? " h" : "") }); var bar = el("b"); bar.style.width = Math.max(2, 110 * c[0] / c[1]) + "px";
+        b.appendChild(bar); b.appendChild(el("em", {}, fmt(c[0]) + c[2])); td.appendChild(b); tr.appendChild(td);
+      });
+      tr.appendChild(el("td", { "class": "num" }, v.first ? (v.first === v.last ? v.first : v.first + "–" + v.last) : "—"));
+      tr.appendChild(el("td", { "class": "dim" }, Object.keys(v.projects).slice(0, 3).map(function (p) { return p + " " + v.projects[p]; }).join("、")));
+      t.appendChild(tr);
+    });
+  })();
+
+  // 技能熱度：單一色相，深淺代表單數
+  (function () {
+    var t = document.getElementById("heat");
+    var hr = el("tr"); hr.appendChild(el("th", {}, "技能")); years.forEach(function (y) { hr.appendChild(el("th", { "class": "num" }, y)); }); hr.appendChild(el("th", { "class": "num" }, "合計")); t.appendChild(hr);
+    var names = Object.keys(S.skills).sort(function (a, b) { return S.skills[b].issues - S.skills[a].issues; });
+    var mx = 1; names.forEach(function (n) { years.forEach(function (y) { mx = Math.max(mx, S.skills[n].years[y] || 0); }); });
+    names.forEach(function (n) {
+      var tr = el("tr"); tr.appendChild(el("td", {}, n));
+      years.forEach(function (y) {
+        var c = S.skills[n].years[y] || 0, p = c ? Math.round(12 + 78 * c / mx) : 0;
+        var td = el("td", { "class": "cell" }, c ? String(c) : "·");
+        td.style.background = c ? "color-mix(in oklab, var(--heat) " + p + "%, var(--surface))" : "var(--surface)";
+        td.style.color = p > 50 ? "#fff" : "var(--ink)";
+        hover(td, n + "｜" + y + "：" + c + " 張");
+        tr.appendChild(td);
+      });
+      tr.appendChild(el("td", { "class": "num" }, String(S.skills[n].issues)));
+      t.appendChild(tr);
+    });
+  })();
+
+  // 代表作
+  (function () {
+    var t = document.getElementById("top-table");
+    var hr = el("tr"); ["單號", "年", "標題", "工時", "專案"].forEach(function (h, i) { hr.appendChild(el("th", i === 3 ? { "class": "num" } : {}, h)); }); t.appendChild(hr);
+    var base = /^https?:\/\//.test(S.base) ? S.base : "";
+    S.top_issues.forEach(function (e) {
+      var tr = el("tr"), td = el("td");
+      if (base) { var a = el("a", { href: base + "/issues/" + e.id, target: "_blank", rel: "noopener" }, "#" + e.id); td.appendChild(a); } else td.textContent = "#" + e.id;
+      tr.appendChild(td); tr.appendChild(el("td", { "class": "dim" }, e.year)); tr.appendChild(el("td", {}, e.subject));
+      tr.appendChild(el("td", { "class": "num" }, e.hours ? fmt(e.hours) + "h" : "—")); tr.appendChild(el("td", { "class": "dim" }, e.project));
+      t.appendChild(tr);
+    });
+  })();
+
+  document.getElementById("foot").textContent = "資料來源：" + S.base + " REST API，收集於 " + S.collected_at + "。分類規則：~/.redmine-review/taxonomy.json。這份檔案只在本機開啟，不連任何外部網址。";
+  drawStack();
+  var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(drawStack, 120); });
+})();
+</script>
+</body>
+</html>
