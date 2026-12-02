@@ -8,6 +8,8 @@
 #     by a skill from another source, skills/<source>-<dir name> is used
 #   - a directory literally named "skill" is linked by its SKILL.md frontmatter
 #     name instead (Agent-Reach's agent_reach/skill -> skills/agent-reach)
+#   - names Claude Code uses for built-in commands (ship, steward) are linked
+#     as skills/<source>-<name> instead (gstack's ship -> skills/gstack-ship)
 #   - directories matching a glob in .skillignore (relative to sources/) are
 #     skipped; only registered submodules and sources/local are scanned
 #   - links whose target disappeared are removed
@@ -99,6 +101,8 @@ function Get-SkillLinkName([string]$Dir) {
   $leaf
 }
 
+$reservedNames = @('ship', 'steward')   # Claude Code built-in commands
+
 $counts = [ordered]@{ Created = 0; Repointed = 0; Converted = 0; Removed = 0; Unchanged = 0; Warnings = 0 }
 $links = @{}   # name -> target of managed junctions, as they are or will be after this run
 $taken = @{}   # name -> why an existing entry blocks that name
@@ -181,6 +185,19 @@ foreach ($d in $skillDirs) { $skillSet[$d] = $true }
 foreach ($dir in $skillDirs) {
   $name = Get-SkillLinkName $dir
   $srcName = Get-SourceName $dir
+  if ($reservedNames -contains $name) {
+    # Claude Code does not load a skill named like a built-in command.
+    if ($links.ContainsKey($name) -and $links[$name] -ieq $dir) {
+      $lp = Join-Path $skillsDir $name
+      if ($PSCmdlet.ShouldProcess($lp, 'Remove link named like a built-in command')) {
+        Remove-LinkOnly $lp
+        Write-Host "REMOVED   $name (built-in command name)"
+      }
+      $links.Remove($name)
+      $counts.Removed++
+    }
+    $name = "$srcName-$name"
+  }
   $linkName = $name
 
   if ($links.ContainsKey($name)) {

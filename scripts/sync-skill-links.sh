@@ -25,6 +25,18 @@ if [[ -f "$repo_root/.skillignore" ]]; then
   done < "$repo_root/.skillignore"
 fi
 
+# Claude Code ships built-in commands with these names; a skill linked under
+# the same name is not loaded, so it is linked as <source>-<name> instead.
+reserved_names=(ship steward)
+
+is_reserved() {
+  local name="$1" reserved
+  for reserved in "${reserved_names[@]}"; do
+    [[ "$name" == "$reserved" ]] && return 0
+  done
+  return 1
+}
+
 is_ignored() {
   local rel="$1" glob
   for glob in ${ignore_globs[@]+"${ignore_globs[@]}"}; do
@@ -77,6 +89,17 @@ while IFS= read -r skill_file; do
       fi
       skill_name="$frontmatter_name"
     fi
+  fi
+
+  if is_reserved "$skill_name"; then
+    source_name="${source_rel#sources/}"
+    source_name="${source_name%%/*}"
+    old_link="$skills_dir/$skill_name"
+    if [[ -L "$old_link" && "$(readlink "$old_link")" == "$link_target" ]]; then
+      rm "$old_link"
+      printf '已移除與內建指令同名的 skill link：%s\n' "$skill_name"
+    fi
+    skill_name="$source_name-$skill_name"
   fi
 
   link_path="$skills_dir/$skill_name"
