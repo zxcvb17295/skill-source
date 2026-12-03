@@ -69,11 +69,11 @@ repo_status() {
   # Windows 上 SIGTERM 殺不掉原生 git，要用 KILL；--no-optional-locks 讓被殺的 git 不留下 index.lock；
   # 輸出寫到檔案而不是 $(...)，因為殺掉後殘留的 git 子程序會佔著 pipe，$(...) 會等到它跑完。
   # --branch 的第一行帶 ahead 數，省掉另外跑 rev-list。
-  ${TO:+$TO -s KILL "$STATUS_TO"} git --no-optional-locks -C "$r" status --short --branch \
+  ${TO:+$TO -s KILL "$STATUS_TO"} git --no-optional-locks -c core.quotePath=false -C "$r" status --short --branch \
     --untracked-files=normal > "$out" 2>/dev/null </dev/null
   rc=$?
   if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
-    git --no-optional-locks -C "$r" status --short --branch --untracked-files=no > "$out" 2>/dev/null
+    git --no-optional-locks -c core.quotePath=false -C "$r" status --short --branch --untracked-files=no > "$out" 2>/dev/null
     note="（未追蹤檔掃描超過 ${STATUS_TO} 秒，只列已追蹤的檔案）"
   fi
   while IFS= read -r l; do
@@ -81,7 +81,7 @@ repo_status() {
     case "$l" in
       '## '*) [[ "$l" =~ \[ahead\ ([0-9]+) ]] && ahead="${BASH_REMATCH[1]}" ;;
       ''|*.DS_Store) ;;
-      *) p="${l:3}"; p="${p##* -> }"; p="${p%/}"; lines+=("$l"); paths+=("$r$p") ;;
+      *) p="${l:3}"; p="${p##* -> }"; p="${p#\"}"; p="${p%\"}"; p="${p%/}"; lines+=("$l"); paths+=("$r$p") ;;
     esac
   done < "$out"
   rm -f "$out"
