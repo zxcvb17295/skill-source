@@ -77,10 +77,13 @@ while IFS= read -r skill_file; do
   source_rel="${skill_dir#"$repo_root"/}"
   link_target="../$source_rel"
 
-  # A source directory literally named "skill" is too generic to be a link
-  # name, so use the SKILL.md frontmatter name instead (Agent-Reach -> agent-reach).
-  if [[ "$skill_name" == "skill" ]]; then
-    frontmatter_name="$(awk 'NR==1 && $0!="---"{exit} NR>1 && $0=="---"{exit} NR>1 && sub(/^name:[[:space:]]*/,""){print; exit}' "$skill_file")"
+  # Claude Code names a skill's command after its link (directory) name, so when
+  # the SKILL.md frontmatter name differs, link under the frontmatter name:
+  # a directory literally named "skill" is too generic (Agent-Reach -> agent-reach),
+  # and gstack's "ship" would clash with the built-in /ship (gstack-ship).
+  # The awk strips CR so CRLF SKILL.md files work too.
+  frontmatter_name="$(awk '{sub(/\r$/,"")} NR==1 && $0!="---"{exit} NR>1 && $0=="---"{exit} NR>1 && sub(/^name:[[:space:]]*/,""){sub(/[[:space:]]+$/,""); print; exit}' "$skill_file")"
+  if [[ "$frontmatter_name" != "$skill_name" ]]; then
     if [[ "$frontmatter_name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
       old_link="$skills_dir/$skill_name"
       if [[ -L "$old_link" && "$(readlink "$old_link")" == "$link_target" ]]; then

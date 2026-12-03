@@ -6,10 +6,12 @@
 #     directories, node_modules and in-progress/ are skipped
 #   - the skill is linked as skills/<dir name>; when that name is already used
 #     by a skill from another source, skills/<source>-<dir name> is used
-#   - a directory literally named "skill" is linked by its SKILL.md frontmatter
-#     name instead (Agent-Reach's agent_reach/skill -> skills/agent-reach)
+#   - when the SKILL.md frontmatter name differs from the directory name, the
+#     skill is linked by the frontmatter name and the old directory-name link
+#     is removed (agent_reach/skill -> skills/agent-reach; gstack's ship ->
+#     skills/gstack-ship)
 #   - names Claude Code uses for built-in commands (ship, steward) are linked
-#     as skills/<source>-<name> instead (gstack's ship -> skills/gstack-ship)
+#     as skills/<source>-<name> instead, and the old link is removed
 #   - directories matching a glob in .skillignore (relative to sources/) are
 #     skipped; only registered submodules and sources/local are scanned
 #   - links whose target disappeared are removed
@@ -84,10 +86,10 @@ function Test-Ignored([string]$Dir) {
   foreach ($g in $ignoreGlobs) { if ($rel -like $g) { return $true } }
   $false
 }
-# A directory literally named "skill" is too generic; sync-skill-links.sh then uses the frontmatter name.
+# Use the SKILL.md frontmatter name when it is valid (same rule as sync-skill-links.sh):
+# Claude Code names the command after the link name.
 function Get-SkillLinkName([string]$Dir) {
   $leaf = [IO.Path]::GetFileName($Dir)
-  if ($leaf -ne 'skill') { return $leaf }
   $lines = [IO.File]::ReadAllLines((Join-Path $Dir 'SKILL.md'))
   if ($lines.Count -gt 1 -and $lines[0] -eq '---') {
     foreach ($l in $lines[1..($lines.Count - 1)]) {
@@ -185,6 +187,19 @@ foreach ($d in $skillDirs) { $skillSet[$d] = $true }
 foreach ($dir in $skillDirs) {
   $name = Get-SkillLinkName $dir
   $srcName = Get-SourceName $dir
+
+  # Renamed by frontmatter: drop the old directory-name link to the same skill.
+  $leaf = [IO.Path]::GetFileName($dir)
+  if ($name -ne $leaf -and $links.ContainsKey($leaf) -and $links[$leaf] -ieq $dir) {
+    $old = Join-Path $skillsDir $leaf
+    if ($PSCmdlet.ShouldProcess($old, "Remove old-name junction (now $name)")) {
+      Remove-LinkOnly $old
+      Write-Host "REMOVED   $leaf (renamed to $name)"
+    }
+    $links.Remove($leaf)
+    $counts.Removed++
+  }
+
   if ($reservedNames -contains $name) {
     # Claude Code does not load a skill named like a built-in command.
     if ($links.ContainsKey($name) -and $links[$name] -ieq $dir) {
