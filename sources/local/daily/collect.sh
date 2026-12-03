@@ -44,44 +44,107 @@ else
 fi
 rm -f "$VERR"
 
-section "1. Git commit（${D}）"
-for root in "${ROOTS[@]}"; do for r in "$root"/*/; do
-  [ -d "$r/.git" ] || continue
-  log=$(git -C "$r" log --all --since="$D 00:00" --until="$NEXT 00:00" \
-        --format='%h %ad %s' --date=format:%H:%M 2>/dev/null)
-  [ -n "$log" ] && printf '### %s\n%s\n' "$(basename "$r")" "$log"
-done; done
+# 第 1 到 8 段同時跑，各自寫進暫存檔，最後依序印出。
+# Windows 上每次啟動 git 要半秒以上，所以每個 repo 也平行處理（DAILY_JOBS 調整同時數，預設 8）。
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+JOBS="${DAILY_JOBS:-8}"
+TO=$(command -v timeout || command -v gtimeout || true)  # macOS 預設沒有 timeout
+STATUS_TO="${DAILY_STATUS_TIMEOUT:-20}"  # 單一 repo 掃未追蹤檔的秒數上限
+for root in "${ROOTS[@]}"; do for r in "$root"/*/; do [ -d "$r/.git" ] && printf '%s\0' "$r"; done; done > "$T/repos"
+export D NEXT TO STATUS_TO T
+# 下面兩個函式每個 repo 跑一次。Windows 上開 process 很貴，盡量用 bash 內建功能，少開子程序。
 
+repo_log() {
+  local log name="${1%/}"; name="${name##*/}"
+  log=$(git -C "$1" log --all --since="$D 00:00" --until="$NEXT 00:00" \
+        --format='%h %ad %s' --date=format:%H:%M 2>/dev/null)
+  [ -n "$log" ] && printf '### %s\n%s\n' "$name" "$log"
+}
+
+repo_status() {
+  local r="$1" name="${1%/}" out="$T/st.$$" rc note="" ahead=0 l p n=0 i
+  local -a lines=() paths=() st=()
+  name="${name##*/}"
+  # 未追蹤檔掃描遇到大量 junction／symlink 時可能要好幾分鐘，超時就只看已追蹤的檔案。
+  # Windows 上 SIGTERM 殺不掉原生 git，要用 KILL；--no-optional-locks 讓被殺的 git 不留下 index.lock；
+  # 輸出寫到檔案而不是 $(...)，因為殺掉後殘留的 git 子程序會佔著 pipe，$(...) 會等到它跑完。
+  # --branch 的第一行帶 ahead 數，省掉另外跑 rev-list。
+  ${TO:+$TO -s KILL "$STATUS_TO"} git --no-optional-locks -C "$r" status --short --branch \
+    --untracked-files=normal > "$out" 2>/dev/null </dev/null
+  rc=$?
+  if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
+    git --no-optional-locks -C "$r" status --short --branch --untracked-files=no > "$out" 2>/dev/null
+    note="（未追蹤檔掃描超過 ${STATUS_TO} 秒，只列已追蹤的檔案）"
+  fi
+  while IFS= read -r l; do
+    l="${l%$'\r'}"
+    case "$l" in
+      '## '*) [[ "$l" =~ \[ahead\ ([0-9]+) ]] && ahead="${BASH_REMATCH[1]}" ;;
+      ''|*.DS_Store) ;;
+      *) p="${l:3}"; p="${p##* -> }"; p="${p%/}"; lines+=("$l"); paths+=("$r$p") ;;
+    esac
+  done < "$out"
+  rm -f "$out"
+  # 只列今天動過的檔案，略過放了很久的舊變更；全部路徑一次交給 find
+  # find -maxdepth 0 照參數順序輸出，所以可以循序比對（macOS 的 bash 3.2 沒有關聯陣列）
+  if [ ${#paths[@]} -gt 0 ]; then
+    i=0
+    while IFS= read -r p; do
+      while [ "$i" -lt ${#paths[@]} ] && [ "${paths[$i]}" != "$p" ]; do i=$((i+1)); done
+      [ "$i" -lt ${#paths[@]} ] && { st+=("${lines[$i]}"); i=$((i+1)); }
+    done < <(find "${paths[@]}" -maxdepth 0 -newermt "$D" 2>/dev/null)
+    n=${#st[@]}
+  fi
+  [ "$n" -gt 0 ] && { printf '### %s（今天動過 %s 項）%s\n' "$name" "$n" "$note"; printf '%s\n' "${st[@]:0:15}"; }
+  [ "$n" -eq 0 ] && [ -n "$note" ] && printf '### %s%s\n' "$name" "$note"
+  [ "$n" -gt 15 ] && echo "…其餘 $((n-15)) 項略過"
+  [ "$ahead" -gt 0 ] && printf '### %s：%s 個 commit 尚未 push\n' "$name" "$ahead"
+}
+export -f repo_log repo_status
+
+# 每個 repo 的輸出先各寫一個檔，再照 repo 順序接起來，避免平行輸出交錯
+per_repo() {  # $1 函式名稱，$2 輸出目錄
+  mkdir -p "$2"
+  local i=0
+  local f
+  while IFS= read -r -d '' r; do i=$((i+1)); printf -v f '%s/%04d' "$2" "$i"; printf '%s\0%s\0' "$r" "$f"; done < "$T/repos" \
+    | xargs -0 -n 2 -P "$JOBS" bash -c "$1"' "$1" > "$2"' _
+  cat "$2"/* 2>/dev/null
+}
+
+(
+section "1. Git commit（${D}）"
+per_repo repo_log "$T/log.d"
+) > "$T/1" &
+
+(
 section "2. 未 commit 的變更"
 if [ "$D" = "$(date +%F)" ]; then
-  for root in "${ROOTS[@]}"; do for r in "$root"/*/; do
-    [ -d "$r/.git" ] || continue
-    # 只列今天動過的檔案，略過放了很久的舊變更
-    st=$(git -C "$r" status --short --untracked-files=normal 2>/dev/null | grep -v '\.DS_Store$' \
-         | while IFS= read -r l; do p="${l:3}"; p="${p##* -> }"; p="${p%/}"
-             [ -n "$(find "$r$p" -maxdepth 0 -newermt "$D" 2>/dev/null)" ] && echo "$l"; done)
-    n=$(printf '%s' "$st" | grep -c .)
-    ahead=$(git -C "$r" rev-list --count '@{u}..HEAD' 2>/dev/null)
-    name=$(basename "$r")
-    [ "$n" -gt 0 ] && printf '### %s（今天動過 %s 項）\n%s\n' "$name" "$n" "$(printf '%s\n' "$st" | head -15)"
-    [ "$n" -gt 15 ] && echo "…其餘 $((n-15)) 項略過"
-    [ "${ahead:-0}" -gt 0 ] && printf '### %s：%s 個 commit 尚未 push\n' "$name" "$ahead"
-  done; done
+  per_repo repo_status "$T/status.d"
 else
   echo "（只在收集今天時檢查；過去日期略過）"
 fi
+) > "$T/2" &
 
+(
 section "3. EVENTS.log"
-find "${ROOTS[@]}" ${VAULT:+"$VAULT/Projects"} -maxdepth 5 -name EVENTS.log 2>/dev/null | while read -r f; do
+find "${ROOTS[@]}" ${VAULT:+"$VAULT/Projects"} -maxdepth 5 \
+  \( -name node_modules -o -name .git -o -name target -o -name .venv \) -prune -o -name EVENTS.log -print 2>/dev/null | while read -r f; do
   out=$(jqr -r --arg d "$D" "$JQ_TPE"' select(.at and (.at|day)==$d)
         | "\(.at|hm) \(.event) \(.role // "")/\(.slug // "") \(.summary // "" | .[0:'$MAX'])"' "$f" 2>/dev/null)
   [ -n "$out" ] && printf '### %s\n%s\n' "${f#$HOME/}" "$out"
 done
 
+) > "$T/3" &
+
+(
 section "4. Vault 當天新增或修改的筆記"
 [ -n "$VAULT" ] && find "$VAULT" -name '*.md' -newermt "$D" ! -newermt "$NEXT" -not -path '*/.obsidian/*' \
   | sed "s|^$VAULT/||" | sort
 
+) > "$T/4" &
+
+(
 section "5. Claude Code 對話（使用者訊息）"
 find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/" -name '*.jsonl' -newermt "$D" 2>/dev/null | while read -r f; do
   out=$(jqr -r --arg d "$D" "$JQ_TPE"'
@@ -93,6 +156,9 @@ find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/" -name '*.jsonl' -newermt "$
   [ -n "$out" ] && printf '### %s\n%s\n' "$name" "$out"
 done
 
+) > "$T/5" &
+
+(
 section "6. Codex 對話（使用者訊息與結尾回覆）"
 find "$HOME/.codex/sessions/" -name '*.jsonl' -newermt "$D" 2>/dev/null | while read -r f; do
   out=$(jqr -r --arg d "$D" "$JQ_TPE"'
@@ -108,6 +174,9 @@ find "$HOME/.codex/sessions/" -name '*.jsonl' -newermt "$D" 2>/dev/null | while 
   echo "$out" | grep -qE '^[0-9]{2}:[0-9]{2} ' && printf '### %s\n%s\n' "$(basename "$f" .jsonl)" "$out"
 done
 
+) > "$T/6" &
+
+(
 section "7. Antigravity 對話（使用者訊息與結尾回覆）"
 AGY_DIR="${ANTIGRAVITY_CLI_DIR:-$HOME/.gemini/antigravity-cli}"
 AGY_HOME_M=$(cygpath -m "$HOME" 2>/dev/null || echo "$HOME")
@@ -139,6 +208,9 @@ find "$AGY_DIR/brain/" -maxdepth 4 -path '*/.system_generated/logs/transcript.js
   fi
 done
 
+) > "$T/7" &
+
+(
 section "8. 前一篇日報未完成的待處理"
 # 檔名開頭是 YYYY-MM-DD 的筆記都算日報，日期取檔名前 10 個字
 prev=""
@@ -150,3 +222,7 @@ if [ -n "$prev" ]; then
 else
   echo "無"
 fi
+) > "$T/8" &
+
+wait
+cat "$T"/[1-8]
