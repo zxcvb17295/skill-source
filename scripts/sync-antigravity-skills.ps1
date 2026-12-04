@@ -10,7 +10,9 @@
 #   - only registered submodules (.gitmodules) and sources/local are scanned
 #   - dot directories, node_modules, in-progress/ and .skillignore globs are skipped
 #   - SKILL.md is matched case-sensitively
-#   - a directory literally named "skill" uses its SKILL.md frontmatter name
+#   - the SKILL.md frontmatter name wins over the directory name
+#   - names Claude Code uses for built-in commands (ship, steward) become
+#     <source>-<name>, so every tool sees the same skill names
 #   - duplicate names match skills/<name> when present, otherwise <source>-<name>
 #
 # Managed directories are tracked in .skill-source-managed.json inside TargetDir
@@ -66,9 +68,9 @@ function Test-Ignored([string]$Dir) {
   $false
 }
 
+# Same rule as Get-SkillLinkName in sync-junctions.ps1.
 function Get-SkillBaseName([string]$Dir) {
   $leaf = [IO.Path]::GetFileName($Dir)
-  if ($leaf -ne 'skill') { return $leaf }
   $lines = [IO.File]::ReadAllLines((Join-Path $Dir 'SKILL.md'))
   if ($lines.Count -gt 1 -and $lines[0] -eq '---') {
     foreach ($l in $lines[1..($lines.Count - 1)]) {
@@ -104,9 +106,11 @@ $skillDirs = @(Find-SkillDirs $sourcesDir | Where-Object {
 # Resolve target names. For colliding base names (e.g. retro), inspect the
 # single existing junction in skills/<name> so naming matches Claude/Codex
 # without statting every junction in skills/.
+$reservedNames = @('ship', 'steward')   # Claude Code built-in commands
 $byBase = [ordered]@{}
 foreach ($dir in $skillDirs) {
   $base = Get-SkillBaseName $dir
+  if ($reservedNames -contains $base) { $base = "$(Get-SourceName $dir)-$base" }
   if (-not $byBase.Contains($base)) { $byBase[$base] = New-Object System.Collections.Generic.List[string] }
   $byBase[$base].Add((Get-NormalPath $dir))
 }
