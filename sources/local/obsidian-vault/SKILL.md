@@ -34,7 +34,7 @@ description: 使用者的 Obsidian 知識庫：個人筆記、專案設計概覽
    - 要把內容加進既有筆記前，先確認它和那張卡片講的是同一件事；不是就另開一張。
    - 新卡片放在相關筆記的同一個資料夾；資料夾裡已有編號（例如 `10 測試-新增.md`），新卡片就照編號規則取名。
    - 同一個主題拆出好幾張卡片時，留一張總覽卡片列出各卡片的 `[[連結]]`，讓人從那裡進去。
-4. 每一篇新增或改寫的筆記都要載入 `humanizer` skill，用它的 file mode 修過才算寫完，卡片、每日日誌、handoff、設計概覽都一樣。只改敘述文字；frontmatter、程式碼、指令、路徑、表格資料與 `[[wikilink]]` 保持原樣，所有事實、數字與日期都要留住。載入不到 `humanizer` 時先停下，請使用者執行 `skill-source` 的 `install.sh`，裝好後再寫入。
+4. 每一篇新增或改寫的筆記都要載入 `humanizer` skill，用它的 file mode 修過才算寫完，卡片、每日日誌、handoff、設計概覽都一樣。只改敘述文字；frontmatter、程式碼、指令、路徑、表格資料與 `[[wikilink]]` 保持原樣，所有事實、數字與日期都要留住。載入不到 `humanizer` 時先停下，請使用者重跑 `skill-source` 的安裝（Mac 用 `install.sh`，Windows 用 `install.ps1`，WSL 用 `scripts/sync-wsl-skills.sh`），裝好後再寫入。
 5. 照 `AGENTS.md` 的「完成檢查」逐項確認（沒有 `AGENTS.md` 就確認位置、標題與新增的 `[[wikilink]]` 都對），最後回報新增或修改的筆記路徑。
 
 完成條件：每張新增或改寫的卡片只講一件事，其他相關內容都用 `[[wikilink]]` 連到別張卡片，連結目標都存在；每篇筆記都經過 `humanizer` 修改，也通過 `AGENTS.md` 完成檢查；Humanizer 找出的 AI 腔調都已改掉，或在回報時說明保留的原因。
